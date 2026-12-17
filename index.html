@@ -789,7 +789,7 @@ button.zitem:hover{border-color:var(--ink)}
 </section>
 
 <footer>
-  判定と図は「保護継電器 動作シミュレータ」（重信 颯人、福井大学。<span class="mono">https://lutelute.github.io/protection-relay-sim/</span>、コミット <span class="mono">b96c993</span>）のコードを写して使っています。CC BY 4.0。<br>
+  判定と図は「保護継電器 動作シミュレータ」（重信 颯人、福井大学。コミット <span class="mono">d81981f</span>）のコードを写して使っています。CC BY 4.0。<br>
   整定値・動作時間は教材用の代表例です。実機の整定は保護協調計算で決めてください。継電器は瞬時復帰、波形は概念図です。復旧の時間は目安で、事故の種類・設備・事業者で違います。
 </footer>
 </div>
@@ -810,14 +810,13 @@ let sldC = null, tccC = null;                    /* 単線結線図と時限協�
 "use strict";   /* 元の <script> はどれも strict。写しも同じにする */
 /* ==========================================================================
    この先は「保護継電器 動作シミュレータ」からの写し。手で書き換えない（tools/extract_sim.mjs が作る）。
-   出どころ: protection-relay-sim/index.html  コミット b96c993  sha256 80091efdf937335d8eca9510895f088b1bafc19258ac5cb0c65f82193c7418d4
-   公開ページ: https://lutelute.github.io/protection-relay-sim/
+   出どころ: protection-relay/sim/simulator.html  コミット d81981f  sha256 61913ef358f5b31217234392ec0fe8edc0384c70120adfb1295a51a515fef37d
    作成: 重信 颯人（福井大学 学術研究院 工学系部門）  CC BY 4.0
-   写した範囲（元の行）: 447–462, 464–545, 547–578, 580–669, 674–1463, 1468–1644, 1669–1728, 1737–1737, 1890–2007, 2046–2221, 2224–2273, 2341–2363, 2365–2388, 2389–2447, 2449–2470
+   写した範囲（元の行）: 443–458, 460–541, 543–574, 576–665, 670–1459, 1464–1640, 1665–1724, 1733–1733, 1886–2003, 2042–2217, 2220–2269, 2337–2359, 2361–2384, 2385–2443, 2445–2466
    手直し: 4 か所（tools/extract_sim.mjs の PATCHES）
    ========================================================================== */
 
-/* ---- 写し: index.html 行 447–462（共通: 色・キャンバス） ---- */
+/* ---- 写し: sim/simulator.html 行 443–458（共通: 色・キャンバス） ---- */
 /* ===== 共通: 色・キャンバス ===== */
 const TAU = Math.PI * 2;
 const C = {};
@@ -835,7 +834,7 @@ const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp = (a,b,t)=>a+(b-a)*t;
 const fmt = (v,d=2)=>Number.isFinite(v) ? v.toFixed(d) : '—';
 
-/* ---- 写し: index.html 行 464–545（結線図の描画部品 G） ---- */
+/* ---- 写し: sim/simulator.html 行 460–541（結線図の描画部品 G） ---- */
 /* ===== 結線図の描画部品 (720×360 論理座標) ===== */
 const G = {
   c:null, acc:{}, dt:0, t:0,
@@ -919,7 +918,7 @@ const G = {
   trip(pts, st){ this.wire(pts, st.tripped?C.target:C.muted); if(st.tripped) this.pulse(pts, st.tripAnim<1?st.tripAnim:2); if(st.tripped && st.tripAnim<1) this.text(this.at(pts,this.len(pts)/2)[0], this.at(pts,this.len(pts)/2)[1]-10,'トリップ',{col:C.target,font:`700 11px ${SANS}`}); },
 };
 
-/* ---- 写し: index.html 行 547–578（特性図の部品 H） ---- */
+/* ---- 写し: sim/simulator.html 行 543–574（特性図の部品 H） ---- */
 /* ===== 特性図の部品 (480×400) ===== */
 const H = {
   frame(c, b, xr, yr, o={}){
@@ -953,7 +952,7 @@ const H = {
     if(label) this.text(c,x,y-9,label,{al:'left',font:`600 11px ${SANS}`,col:C.muted}); if(val) this.text(c,x+w,y-9,val,{al:'right',font:`700 12px ${MONO}`}); },
 };
 
-/* ---- 写し: index.html 行 580–669（60 Hz の波形（拡大）と事故記録（オシログラフ）） ---- */
+/* ---- 写し: sim/simulator.html 行 576–665（60 Hz の波形（拡大）と事故記録（オシログラフ）） ---- */
 /* ===== 実際の 60 Hz の波形（拡大, 480×176）。OCR・OCGR の、事故の瞬間と遮断の瞬間 =====
    上のオシログラフは 2.5 Hz に落とした概念図なので、ここでは実時間で描く。
    短絡電流（OCR）は交流分と直流分の和。直流分は事故の瞬間に電流を連続にする分で、X/R = 10 なら τ = 27 ms で減る。
@@ -1045,7 +1044,7 @@ function drawTrend(c, S, cfg){
   c.restore();
 }
 
-/* ---- 写し: index.html 行 674–1463（継電器 12 種の定義（measure・図）） ---- */
+/* ---- 写し: sim/simulator.html 行 670–1459（継電器 12 種の定義（measure・図）） ---- */
 /* ===== 継電器の定義 ===== */
 const RELAYS = [];
 /* 一次遅れで目標値へ寄せる（電流・電圧がすっと変わる見え方にする） */
@@ -1831,7 +1830,7 @@ RELAYS.push({
   },
 });
 
-/* ---- 写し: index.html 行 1468–1644（シナリオ・判定ロジック・保護の目的（EXTRA・PURPOSE）） ---- */
+/* ---- 写し: sim/simulator.html 行 1464–1640（シナリオ・判定ロジック・保護の目的（EXTRA・PURPOSE）） ---- */
 /* ===== 継電器ごとのシナリオ・解説・判定ロジック =====
    notes(ph,S,P,m) は場面ごとに [x, y, 文] を返す（x,y は結線図上の指し先）。
    場面 ph: normal 平常 / fault 事故直後 / pick 検出・時限計測 / trip トリップ指令 / open 遮断 / misop 不要動作 / hold 不動作 */
@@ -2010,7 +2009,7 @@ RELAYS.find(r=>r.id==='fr').liveAfterTrip=true;
 RELAYS.find(r=>r.id==='fr').wait=()=>5;
 RELAYS.find(r=>r.id==='ovgr').missPill='不動作（検出できない）';
 
-/* ---- 写し: index.html 行 1669–1728（エンジン（step・verdict）と効果音） ---- */
+/* ---- 写し: sim/simulator.html 行 1665–1724（エンジン（step・verdict）と効果音） ---- */
 const DT=0.005, BEAT=1.4, BEATS=new Set(['fault','pick','open','misop','hold']);
 const PALL={}; RELAYS.forEach(r=>{ PALL[r.id]={}; r.params.forEach(p=>PALL[r.id][p.id]=p.value); });
 const DEF=JSON.parse(JSON.stringify(PALL));   /* シナリオは既定値から組み立てる（前に動かした整定を持ち越さない） */
@@ -2072,10 +2071,10 @@ function sfx(kind){ if(!OPT.snd||silent) return; try{ AC=AC||new (window.AudioCo
   if(kind==='cb'){ tone(120,40,0.25,0.7); noise(0.15,800,0.9,0.8); }
 }catch(e){} }
 
-/* ---- 写し: index.html 行 1737–1737（atTrip） ---- */
+/* ---- 写し: sim/simulator.html 行 1733–1733（atTrip） ---- */
 const atTrip = () => !!(S.tripped && S.mAtTrip && !R.liveAfterTrip);
 
-/* ---- 写し: index.html 行 1890–2007（解説（目的・物理・判定・戻るまで）と、時間のものさし） ---- */
+/* ---- 写し: sim/simulator.html 行 1886–2003（解説（目的・物理・判定・戻るまで）と、時間のものさし） ---- */
 /* ===== 解説：目的・物理・判定・戻るまで（継電器ごと）と、12 種の一覧 =====
    物理（事故で起きること）と判定（継電器が見て決めること）を分けて書く。時間は目安 */
 const xv=(s)=>'<i>'+s+'</i>';
@@ -2195,7 +2194,7 @@ function xRuler(tl){ const W=720, x0=70, x1=700, X=t=> t<=0 ? 34 : x0+(Math.log1
     s+=`<line class="rl-lead rl-${p.k}" x1="${p.x}" y1="${ay}" x2="${p.x}" y2="${p.side==='up'?y+4:y-12}"/><circle class="rl-${p.k}" cx="${p.x}" cy="${ay}" r="5"/><text class="rl-lab rl-t${p.k}" x="${p.lx}" y="${y}">${p.l}</text>`; });
   return s+'</svg>'; }
 
-/* ---- 写し: index.html 行 2046–2221（単線結線図（工場の受電設備）の計算） ---- */
+/* ---- 写し: sim/simulator.html 行 2042–2217（単線結線図（工場の受電設備）の計算） ---- */
 /* ===== 単線結線図：工場の 6.6 kV 高圧受電設備 =====
    %Z 法（基準 10 MVA）で節点方程式を解き、遮断器が開くたびに計算し直す。三相短絡は正相回路だけで扱う。
    一線地絡は非接地系として、零相電圧 V0 と ZCT の零相電流を別に求める（短絡電流の計算には入れない）。 */
@@ -2373,7 +2372,7 @@ function sFire(){ if(SS.ev) sReset(); SS.ev=true; SS.te=0; SS.k=0; const f=SFP[S
   else if(!sIsland(SS.open, f.node).has('S') && !(SQ.gen && !SS.open['52G'] && sIsland(SS.open, f.node).has('G'))) sLog(`${f.label}で三相短絡が発生（ここは停電中なので事故電流は流れない）`, 'ev', [f.x,f.y]);
   else { const If=FAMP[f.node](sldSolve(SQ,SS.open,f.node)); sLog(`${f.label}で三相短絡が発生（事故電流 ${(If/1000).toFixed(1)} kA${f.node==='E'||f.node==='L'?'・低圧側':''}）`, 'ev', [f.x,f.y]); } }
 
-/* ---- 写し: index.html 行 2224–2273（単線結線図の状態・位置・正動作の判定（expJudge）） ---- */
+/* ---- 写し: sim/simulator.html 行 2220–2269（単線結線図の状態・位置・正動作の判定（expJudge）） ---- */
 let VIEW='relay', sPaused=false, sHold=0, sAcc=0, sSpeed=0.2, sLastLog=0;
 const SPOS={ /* 結線図上の位置（解説の指し先） */
   '52S':[150,70], PAS:[430,130], '52R':[430,250], MCCB1:[300,470], '52G':[650,345],
@@ -2425,7 +2424,7 @@ function roleMark(g, x, y, role, w=62){ if(!role) return; const c=g.c, col={main
   if(role!=='no'){ c.strokeStyle=col; c.lineWidth=role==='main'?2.4:1.6; c.setLineDash(role==='main'?[]:[4,3]); c.beginPath(); c.roundRect(x-w/2-5,y-23,w+10,46,5); c.stroke(); c.setLineDash([]); }
   c.fillStyle=col; c.beginPath(); c.arc(x-w/2-5,y-23,8.5,0,TAU); c.fill(); c.fillStyle='#fff'; c.font=`700 10px ${SANS}`; c.textAlign='center'; c.textBaseline='middle'; c.fillText(ROLE[role][1],x-w/2-5,y-22.5); c.restore(); }
 
-/* ---- 写し: index.html 行 2341–2363（工場の受電設備の期待（sExpect）） ---- */
+/* ---- 写し: sim/simulator.html 行 2337–2359（工場の受電設備の期待（sExpect）） ---- */
 /* 工場の受電設備で、事故の場所と種類ごとの期待 */
 function sExpect(){ const L=SQ.loc, lg=SQ.kind==='lg', gen=SQ.gen, E={main:[],sub:[],back:[],no:[],area:'',why:''};
   if(lg){ if(L==='X') Object.assign(E,{main:['sdg'], no:['pasdgr'], area:'配電線全体（この工場も）',
@@ -2450,7 +2449,7 @@ function sExpTime(id){ const lg=SQ.kind==='lg';
   const dv=sldDevices(SQ).find(d=>d.id===id); if(!dv) return ''; const r=sldSolve(SQ,{},SFP[SQ.loc].node), Ie=r.I[dv.edge], I=Ie?ampOf(dv.edge,Ie):0;
   return dv.pick(I) ? `${ampStr(I)} → ${secStr(dv.t(I))}` : `${ampStr(I)}：整定に届かず検出しない`; }
 
-/* ---- 写し: index.html 行 2365–2388（戻るまで（工場の受電設備）：自動の経過と、そのあとの復旧の目安） ---- */
+/* ---- 写し: sim/simulator.html 行 2361–2384（戻るまで（工場の受電設備）：自動の経過と、そのあとの復旧の目安） ---- */
 /* ===== 戻るまで（両方の単線結線図で使う）。約 1 分まではシミュレーションの経過、その先は目安 ===== */
 function backHTML(tl){ const h='<div class="eh">戻るまで<small>事故から、遮断・再閉路・復旧までの時間（横軸は対数）</small></div>';
   if(!tl) return h+'<p class="ewhy">事故を起こすと、遮断器が開くまで・再閉路・復旧までの時間が、ここにものさしで並ぶ。</p>';
@@ -2476,7 +2475,7 @@ function sBackTL(){ const S_=SS, D=S_.dev; if(!S_.ev) return null; const sh=te=>
   if(op.has('52G')) tl.push(['自家発を並列し直す 数十分〜',1200,'rest']);
   return tl; }
 
-/* ---- 写し: index.html 行 2389–2447（単線結線図と時限協調の図の描画） ---- */
+/* ---- 写し: sim/simulator.html 行 2385–2443（単線結線図と時限協調の図の描画） ---- */
 let sRoles={};
 function drawSld(){ const c=sldC, g=G, keep=G.c; sRoles=expRoles(sExpect()); G.c=c; c.clearRect(0,0,880,580); c.fillStyle=C.sunk; c.fillRect(0,0,880,580);
   const r=SS.r, live=sReach(), alive=(a,b)=>live.has(a)&&live.has(b), lg=SQ.kind==='lg';
@@ -2537,7 +2536,7 @@ function drawTcc(){ const c=tccC; c.clearRect(0,0,480,400); const D=SS.dev, lg=S
   H.text(c,b.x+6,b.y+b.h-10,'点線＝事故で各装置が見た電流',{al:'left',col:C.muted,font:`600 10px ${SANS}`});
   H.text(c,b.x,b.y+b.h+48,'秒数は継電器の動作時間。遮断器が開くのは、さらに 0.01〜0.07 s 後',{al:'left',col:C.muted,font:`600 10px ${SANS}`}); }
 
-/* ---- 写し: index.html 行 2449–2470（工場の受電設備のつまみ（SPARAMS：名前・範囲・刻み）） ---- */
+/* ---- 写し: sim/simulator.html 行 2445–2466（工場の受電設備のつまみ（SPARAMS：名前・範囲・刻み）） ---- */
 /* 操作部品 */
 const SPARAMS=[
   {grp:'事故と設備', sm:'スライダは事故の途中でも動かせる。経過は「正動作なら」と時刻のスライダで確かめる'},
