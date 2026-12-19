@@ -789,7 +789,7 @@ button.zitem:hover{border-color:var(--ink)}
 </section>
 
 <footer>
-  判定と図は「保護継電器 動作シミュレータ」（重信 颯人、福井大学。コミット <span class="mono">d81981f</span>）のコードを写して使っています。CC BY 4.0。<br>
+  判定と図は「保護継電器 動作シミュレータ」（重信 颯人、福井大学。コミット <span class="mono">75da86f</span>）のコードを写して使っています。CC BY 4.0。<br>
   整定値・動作時間は教材用の代表例です。実機の整定は保護協調計算で決めてください。継電器は瞬時復帰、波形は概念図です。復旧の時間は目安で、事故の種類・設備・事業者で違います。
 </footer>
 </div>
@@ -810,9 +810,9 @@ let sldC = null, tccC = null;                    /* 単線結線図と時限協�
 "use strict";   /* 元の <script> はどれも strict。写しも同じにする */
 /* ==========================================================================
    この先は「保護継電器 動作シミュレータ」からの写し。手で書き換えない（tools/extract_sim.mjs が作る）。
-   出どころ: protection-relay/sim/simulator.html  コミット d81981f  sha256 61913ef358f5b31217234392ec0fe8edc0384c70120adfb1295a51a515fef37d
+   出どころ: ajg-relay/sim/simulator.html  コミット 75da86f  sha256 a14124aca3e7f823e3a6b4e31f02239bd8c5d318a52a4e432f9bf147c230ba55
    作成: 重信 颯人（福井大学 学術研究院 工学系部門）  CC BY 4.0
-   写した範囲（元の行）: 443–458, 460–541, 543–574, 576–665, 670–1459, 1464–1640, 1665–1724, 1733–1733, 1886–2003, 2042–2217, 2220–2269, 2337–2359, 2361–2384, 2385–2443, 2445–2466
+   写した範囲（元の行）: 443–458, 460–541, 543–618, 620–709, 714–1509, 1514–1693, 1718–1778, 1787–1787, 1966–2093, 2132–2307, 2310–2359, 2427–2449, 2451–2474, 2475–2533, 2535–2556
    手直し: 4 か所（tools/extract_sim.mjs の PATCHES）
    ========================================================================== */
 
@@ -918,8 +918,52 @@ const G = {
   trip(pts, st){ this.wire(pts, st.tripped?C.target:C.muted); if(st.tripped) this.pulse(pts, st.tripAnim<1?st.tripAnim:2); if(st.tripped && st.tripAnim<1) this.text(this.at(pts,this.len(pts)/2)[0], this.at(pts,this.len(pts)/2)[1]-10,'トリップ',{col:C.target,font:`700 11px ${SANS}`}); },
 };
 
-/* ---- 写し: sim/simulator.html 行 543–574（特性図の部品 H） ---- */
+/* ---- 写し: sim/simulator.html 行 543–618（特性図の部品 H） ---- */
 /* ===== 特性図の部品 (480×400) ===== */
+/* OCR の特性図。教材の比較図では瞬時要素を外して限時要素の線を重ねる。 */
+function ocLine(c,f,P,instant){
+  const point=(m,t)=>c.lineTo(f.X(m),f.Y(t));
+  if(CURVE[P.curve]){
+    const t=m=>SI(m,P.lever,P.curve);
+    for(let i=0;i<=300;i++){
+      const m=Math.pow(30,(i+0.01)/300);
+      if(instant && m>=P.inst) break;
+      point(m,t(m));
+    }
+    if(instant){
+      point(P.inst,t(P.inst));
+      for(let m=P.inst;m<30;m*=1.01) point(m,Math.min(0.04,t(m)));
+      point(30,Math.min(0.04,t(30)));
+    }
+  } else {
+    const els=ocElements(30,P);
+    if(!instant) els.pop();
+    els.forEach((e,i)=>{ point(e.at,e.delay); point(els[i+1]?.at||30,e.delay); });
+  }
+}
+function ocChart(c,S,P){
+  const m=S.m, top=m.pick&&m.delay>30?500:30, low=0.01;
+  const f=H.frame(c,BOX,[1,30],[low,top],{logx:true,logy:true,xt:[1,2,3,5,10,20,30],yt:[0.01,0.04,0.1,0.3,0.6,1,2,5,10,20,...(top>30?[50,100,200,500]:[])],xl:'電流（整定値の倍数）',yl:'動作時間 [s]'});
+  c.save(); c.beginPath(); c.rect(BOX.x,BOX.y,BOX.w,BOX.h); c.clip();
+  c.strokeStyle=C.target; c.lineWidth=2.5; c.beginPath(); ocLine(c,f,P,true); c.stroke();
+  if(m.pick){
+    const x=f.X(m.I), y=f.Y(m.delay);
+    c.strokeStyle=C.amber; c.lineWidth=2; c.beginPath(); c.moveTo(x,BOX.y+BOX.h); c.lineTo(x,y); c.stroke();
+    H.dot(c,x,y,C.target,4,true);
+  }
+  c.restore();
+  const multi=P.curve==='multi';
+  const tag=(M,t,s)=>H.text(c,f.X(M)+5,f.Y(t)-11,s,{al:'left',col:C.target,font:`600 11px ${SANS}`});
+  if(CURVE[P.curve]) tag(2.5,SI(2.5,P.lever,P.curve),'限時要素');
+  else tag(1.05,multi?P.t1:P.fixed,multi?'第 1 段':'限時要素');
+  if(multi) tag(P.k,P.t2,'第 2 段');
+  if(!CURVE[P.curve]||SI(P.inst,P.lever,P.curve)>=0.04) tag(P.inst,0.04,'瞬時');
+  if(!m.pick) return;
+  const el=S.tripped?m.delay:S.prog*m.delay, x=f.X(m.I), y=f.Y(Math.max(el,low));
+  const col=S.tripped?C.target:C.amber;
+  H.dot(c,x,y,col,5);
+  H.text(c,BOX.x+BOX.w,BOX.y-12,S.tripped?`トリップ ${S.tTrip.toFixed(3)} s`:'経過 '+ocSec(el),{al:'right',col,font:`700 12px ${SANS}`});
+}
 const H = {
   frame(c, b, xr, yr, o={}){
     const lx=o.logx, ly=o.logy; const tx=v=>lx?Math.log10(v):v, ty=v=>ly?Math.log10(v):v;
@@ -952,7 +996,7 @@ const H = {
     if(label) this.text(c,x,y-9,label,{al:'left',font:`600 11px ${SANS}`,col:C.muted}); if(val) this.text(c,x+w,y-9,val,{al:'right',font:`700 12px ${MONO}`}); },
 };
 
-/* ---- 写し: sim/simulator.html 行 576–665（60 Hz の波形（拡大）と事故記録（オシログラフ）） ---- */
+/* ---- 写し: sim/simulator.html 行 620–709（60 Hz の波形（拡大）と事故記録（オシログラフ）） ---- */
 /* ===== 実際の 60 Hz の波形（拡大, 480×176）。OCR・OCGR の、事故の瞬間と遮断の瞬間 =====
    上のオシログラフは 2.5 Hz に落とした概念図なので、ここでは実時間で描く。
    短絡電流（OCR）は交流分と直流分の和。直流分は事故の瞬間に電流を連続にする分で、X/R = 10 なら τ = 27 ms で減る。
@@ -1044,7 +1088,7 @@ function drawTrend(c, S, cfg){
   c.restore();
 }
 
-/* ---- 写し: sim/simulator.html 行 670–1459（継電器 12 種の定義（measure・図）） ---- */
+/* ---- 写し: sim/simulator.html 行 714–1509（継電器 12 種の定義（measure・図）） ---- */
 /* ===== 継電器の定義 ===== */
 const RELAYS = [];
 /* 一次遅れで目標値へ寄せる（電流・電圧がすっと変わる見え方にする） */
@@ -1057,31 +1101,52 @@ const SI = (M, lever, curve='NI')=> M<=1 ? Infinity : CURVE[curve](M) * (lever/1
 const BOX = {x:56, y:26, w:404, h:318};
 
 /* ---------- 1. 過電流継電器 OCR (51) ---------- */
+const OCR_TYPES={
+  multi:['多段の定限時','区間ごとに上下の保護と時間差をつけたいとき。ディジタル形では、段ごとに電流と時間を決められる。'],
+  fixed:['定限時','事故の場所で電流があまり変わらないとき。整定値に達したら同じ時間で動くので、上下の時間差を決めやすい。'],
+  NI:['反限時 NI','既設の誘導形や上位の継電器が緩やかな反限時のとき。曲線を合わせて時間差を保ち、大電流ほど早く切る。'],
+  VI:['強反限時 VI','遠い事故と近い事故で電流に差があるとき。NI より傾きが急で、遠方では下流の保護を待ち、近くの大電流は早く切れる。'],
+  EI:['超反限時 EI','電力ヒューズ（PF）と協調させたいとき。大電流では時間がほぼ電流の 2 乗に反比例し、溶断特性に近づく。']
+};
+const ocrOptions=Object.entries(OCR_TYPES).map(([k,[name]])=>[k,name+(k==='multi'?'（既定）':'')]);
+const ocSec=t=>t.toFixed(2)+' s';
+/* 教材の例。段ごとにタイマを持ち、先に満了した要素が遮断を指令する。 */
+function ocElements(M,P){
+  const multi=P.curve==='multi', inv=!!CURVE[P.curve];
+  const els=[{name:multi?'第 1 段':OCR_TYPES[P.curve][0],at:1,pick:M>1,delay:inv?SI(M,P.lever,P.curve):multi?P.t1:P.fixed}];
+  if(multi) els.push({name:'第 2 段',at:P.k,pick:M>=P.k,delay:P.t2});
+  els.push({name:multi?'第 3 段（瞬時）':'瞬時要素',at:P.inst,pick:M>=P.inst,delay:0.04});
+  return els;
+}
+const ocFirst=els=>els.reduce((a,e)=>e.pick&&(!a||e.delay<a.delay)?e:a,null);
 RELAYS.push({
   id:'ocr', no:'51', ab:'OCR', name:'過電流継電器', en:'Over Current Relay', group:'電流の大きさ', fireLabel:'短絡事故を起こす',
   params:[
     {id:'mult', label:'事故電流（整定値の何倍か）', min:1, max:25, step:0.1, value:4, fmt:v=>v.toFixed(1)+' 倍'},
-    {id:'curve', label:'限時特性（JIS C 4602）', type:'select', options:[['NI','反限時 NI'],['VI','強反限時 VI'],['EI','超反限時 EI']], value:'NI'},
+    {id:'curve', label:'限時特性（教材の例）', type:'select', options:ocrOptions, value:'multi'},
+    {id:'t1', label:'第 1 段の時間（1 倍を超えたら）', min:0.6, max:2, step:0.1, value:1, fmt:ocSec},
+    {id:'k', label:'第 2 段の電流', min:2, max:5, step:0.5, value:3, fmt:v=>v.toFixed(1)+' 倍'},
+    {id:'t2', label:'第 2 段の時間', min:0.1, max:0.5, step:0.05, value:0.3, fmt:ocSec},
+    {id:'fixed', label:'定限時の時間（1 倍を超えたら）', min:0.1, max:2, step:0.1, value:0.6, fmt:ocSec},
     {id:'lever', label:'時限レバー', min:1, max:10, step:0.5, value:3, fmt:v=>v.toFixed(1)},
     {id:'inst', label:'瞬時要素の整定', min:6, max:20, step:1, value:12, fmt:v=>v+' 倍'},
     {id:'alpha', label:'事故の瞬間の電圧の位相（下の拡大図の直流分）', min:0, max:180, step:15, value:0, fmt:v=>v+'°'},
   ],
-  desc:`<p>一定値以上の電流が流れたときに動作する。電流が大きいほど早く動く<b>反限時</b>の時限要素で過電流を、大電流で即座に動く<b>瞬時要素</b>で短絡電流を検出する。</p>
-        <p class="key">右の図の縦線を上る点が「経過時間」。反限時曲線にぶつかった瞬間にトリップする。事故電流を増やすと曲線が低くなり、瞬時要素の整定を超えると一気に 0.04 秒で動く。</p>`,
-  meta:[['器具番号','51 <small>交流過電流継電器</small>'],['補助記号','51S 短絡過電流 / 51G 地絡過電流'],['入力','CT 二次電流'],['限時特性','JIS C 4602 <small>NI 0.14/(M^0.02−1)・VI 13.5/(M−1)・EI 80/(M²−1)、× レバー/10</small>'],['整定の例','タップ（整定電流）、時限レバー、瞬時要素']],
-  chartTitle:'反限時特性', chartSub:'両対数。点線はほかの特性',
+  desc:`<p>CT で測った電流を整定値と比べる。限時要素と瞬時要素のうち、先に時間が来たものがトリップを指令する。</p>
+        <p class="key">特性図の縦線を上る点が経過時間。電流を変えて、どの段や曲線に先に届くかを確かめよう。</p>`,
+  meta:[['器具番号','51 <small>交流過電流継電器</small>'],['補助記号','51S 短絡過電流 / 51G 地絡過電流'],['入力','CT 二次電流'],['限時特性','多段の定限時・定限時・反限時（NI・VI・EI）'],['整定の例','多段の定限時 <small>1 倍から 1.00 s、3 倍から 0.30 s、12 倍から瞬時（0.04 s）。教材の既定値。</small>']],
+  chartTitle:'多段の定限時', chartSub:'両対数。判定は 5 ms 刻み',
   trend:P=>({min:0, max:Math.max(2, P.mult*1.2), unit:'倍', th:[{v:1,label:'整定値（限時要素）'}, ...(P.inst<P.mult*1.2?[{v:P.inst,label:'瞬時要素',col:C.fault}]:[])], series:[{label:'I/整定',col:'s1'}], wave:true}),
   measure(S,P){
-    /* 判定は事故電流そのもの（Ir）で行い、表示だけ滑らかにする */
-    const Ir = S.open?0 : S.ev? P.mult : 0.6, I = Ir;
-    const inst = Ir>=P.inst, lim = Ir>1.0005, tl = SI(Ir,P.lever,P.curve), pick = lim||inst, delay = inst?0.04:tl;
-    return {v:[I], pick, delay, elems:[{pick:lim,delay:tl},{pick:inst,delay:0.04}], I, inst,
-      detect: pick ? `I = ${I.toFixed(1)} 倍 ≥ 1` : `I = ${I.toFixed(2)} 倍`,
-      readout:[['電流 / 整定値', I.toFixed(2)+' 倍'], ['動作時間', pick?(delay>99?'∞':delay.toFixed(2)+' s'):'—'], ['働く要素', inst?'瞬時要素':(pick?'限時要素':'—')]],
-      holdText:'整定値を超えない電流なので動かない'};
+    const I=S.open?0:S.ev?P.mult:0.6;
+    const elems=ocElements(I,P), first=ocFirst(elems), pick=!!first, delay=first?.delay??Infinity;
+    return {v:[I], pick, delay, elems, I, inst:I>=P.inst,
+      detect:`I = ${I.toFixed(2)} 倍`+(pick?'　'+first.name:''),
+      readout:[['電流 / 整定値', I.toFixed(2)+' 倍'], ['動作時間（計算値）', pick?ocSec(delay):'—'], ['働く要素', first?.name||'—']],
+      holdText:CURVE[P.curve]?'反限時は整定値を超えるまで動かない':'整定値に届かないので動かない'};
   },
-  tripText:(S)=>`${S.tripEl===1?'瞬時要素':'限時要素'}が ${S.tTrip.toFixed(2)} s で動作し、遮断器を開放`,
-  scene(S,P){ const m=S.m, I=m.I, col = I>1?C.fault:C.live, faultOn=S.ev&&!S.open;
+  tripText:(S,m)=>`${m.elems[S.tripEl].name}が ${S.tTrip.toFixed(3)} s で動作し、遮断器を開放`,
+  scene(S,P){ const m=S.m, I=m.I, col = m.pick?C.fault:C.live, faultOn=S.ev&&!S.open;
     G.src(60,150); G.line([[77,150],[130,150]]); G.bus(130,105,130,195); G.text(130,92,'母線',{col:C.muted,font:`600 11px ${SANS}`});
     G.line([[130,150],[200,150]]); G.feed([[200,150],[640,150],[640,200]],!S.open); G.load(640,200,'負荷',!S.open);
     G.flow('a',[[77,150],[130,150],[470,150]], I, col);
@@ -1092,24 +1157,9 @@ RELAYS.push({
     G.text(560,135,'配電線',{col:C.muted,font:`600 11px ${SANS}`});
     G.sense('s',[[262,158],[262,232]], m.pick); G.relay(262,252,'OCR','51',S);
     G.trip([[227,252],[200,252],[200,162]], S);
-    G.text(262,300, `I = ${I.toFixed(2)} × 整定値`, {font:`700 13px ${MONO}`, col: I>1?C.fault:C.ink});
+    G.text(262,300, `I = ${I.toFixed(2)} × 整定値`, {font:`700 13px ${MONO}`, col: m.pick?C.fault:C.ink});
   },
-  chart(c,S,P){ const m=S.m; const f=H.frame(c,BOX,[1,30],[0.02,30],{logx:true,logy:true,xt:[1,2,5,10,20,30],yt:[0.05,0.1,0.2,0.5,1,2,5,10,20],xl:'電流（整定値の倍数）',yl:'動作時間 [s]'});
-    c.save(); c.beginPath(); c.rect(BOX.x,BOX.y,BOX.w,BOX.h); c.clip();
-    c.strokeStyle=C.target; c.lineWidth=2.5; c.beginPath(); let first=true;
-    ['NI','VI','EI'].filter(k=>k!==P.curve).forEach(k=>{ c.save(); c.strokeStyle=rgba(C.muted,0.45); c.lineWidth=1.2; c.setLineDash([4,3]); c.beginPath(); let f0=true; for(let M=1.02; M<=30; M*=1.03){ const t=SI(M,P.lever,k); if(t>30) continue; f0?c.moveTo(f.X(M),f.Y(t)):c.lineTo(f.X(M),f.Y(t)); f0=false; } c.stroke(); c.fillStyle=C.muted; c.font=`600 10px ${MONO}`; c.fillText(k, f.X(25)+2, f.Y(clamp(SI(25,P.lever,k),0.02,30))-4); c.restore(); }); c.beginPath();
-    for(let M=1.02; M<=P.inst; M*=1.02){ const t=SI(M,P.lever,P.curve); if(t>30) continue; const x=f.X(M), y=f.Y(t); first?c.moveTo(x,y):c.lineTo(x,y); first=false; }
-    c.lineTo(f.X(P.inst), f.Y(SI(P.inst,P.lever,P.curve))); c.lineTo(f.X(P.inst), f.Y(0.04)); c.lineTo(f.X(30), f.Y(0.04)); c.stroke();
-    c.setLineDash([4,4]); c.strokeStyle=C.muted; c.lineWidth=1; c.beginPath(); c.moveTo(f.X(1.0),BOX.y); c.lineTo(f.X(1.0),BOX.y+BOX.h); c.stroke(); c.setLineDash([]);
-    if (m.I>1.0005){ const M=Math.min(m.I,29.9), x=f.X(M), td=m.delay; c.strokeStyle=rgba(C.amber,0.8); c.lineWidth=2; c.beginPath(); c.moveTo(x,BOX.y+BOX.h); c.lineTo(x,f.Y(clamp(td,0.02,30))); c.stroke();
-      const el = S.tripped ? td : S.prog*td; H.dot(c,x,f.Y(clamp(el,0.02,30)), S.tripped?C.target:C.amber, 5);
-      if(S.tripped) H.text(c,x+8,f.Y(clamp(td,0.02,30))-14,`トリップ ${td.toFixed(2)} s`,{al:'left',col:C.target,font:`700 12px ${SANS}`});
-      else H.text(c,x+8,f.Y(clamp(el,0.02,30)),`経過 ${el.toFixed(2)} s`,{al:'left',col:C.amber,font:`700 11px ${MONO}`}); }
-    c.restore();
-    H.text(c,f.X(1.05),BOX.y+12,'整定値',{al:'left',col:C.muted,font:`600 10px ${SANS}`});
-    H.text(c,f.X(P.inst)+4,f.Y(0.04)-10,'瞬時要素',{al:'left',col:C.target,font:`600 10px ${SANS}`});
-    H.text(c,f.X(1.6),f.Y(clamp(SI(1.6,P.lever,P.curve),0.03,20))-8,'限時要素',{al:'left',col:C.target,font:`600 10px ${SANS}`});
-  },
+  chart:ocChart,
 });
 
 /* ---------- 2. 地絡過電流継電器 OCGR (51G) ---------- */
@@ -1830,7 +1880,7 @@ RELAYS.push({
   },
 });
 
-/* ---- 写し: sim/simulator.html 行 1464–1640（シナリオ・判定ロジック・保護の目的（EXTRA・PURPOSE）） ---- */
+/* ---- 写し: sim/simulator.html 行 1514–1693（シナリオ・判定ロジック・保護の目的（EXTRA・PURPOSE）） ---- */
 /* ===== 継電器ごとのシナリオ・解説・判定ロジック =====
    notes(ph,S,P,m) は場面ごとに [x, y, 文] を返す（x,y は結線図上の指し先）。
    場面 ph: normal 平常 / fault 事故直後 / pick 検出・時限計測 / trip トリップ指令 / open 遮断 / misop 不要動作 / hold 不動作 */
@@ -1840,18 +1890,21 @@ const EP = (S,i) => S.tripped ? (S.tripEl===i?1:0) : ((S.progs&&S.progs[i])||0);
 const one = (S, cond, label, val, tl, tv) => ({paths:[{conds:[[label,val,cond]], tl, tv, prog:(S.pick||S.tripped)?PR(S):0}]});
 const EXTRA = {
 ocr:{
-  presets:[{l:'過負荷（2 倍）',p:{mult:2},k:'ok'},{l:'短絡（4 倍）',p:{mult:4},k:'ok'},{l:'至近端の短絡（15 倍）',p:{mult:15},k:'ok',t:'瞬時要素'},{l:'整定値ちょうど（1.0 倍）',p:{mult:1},k:'hold'}],
+  presets:[{l:'過負荷（2 倍）',p:{mult:2},k:'ok'},{l:'短絡（4 倍）',p:{mult:4},k:'ok'},{l:'至近端の短絡（15 倍）',p:{mult:15},k:'ok'},{l:'整定値ちょうど（1.0 倍）',p:{mult:1},k:'hold'}],
   notes(ph,S,P,m){ return ({
     normal:[262,150,'CT が負荷電流を見張っている。いまは整定値の 0.6 倍なので動かない'],
     fault:[470,150,`配電線で短絡。電源から事故点へ整定値の ${P.mult} 倍の電流が流れ込む`],
-    pick:[262,252, m.inst?'瞬時要素の整定を超えた。待たずに動作する':`限時要素がピックアップ。電流が大きいほど早く動く（この電流なら ${fmtS(m.delay)}）`],
+    pick:[262,252,`${ocFirst(m.elems)?.name}が先に動く。この電流が ${ocSec(m.delay)} 続くとトリップする`],
     trip:[200,252,'動作。トリップ指令が遮断器の引外しコイルへ走る'],
     open:[200,150,'遮断器が開いて事故電流が止まった。事故点より先の負荷も停電'],
     hold:[262,252,m.holdText]})[ph]; },
-  logic(S,P,m){ const tl=SI(m.I,P.lever,P.curve);
-    return {paths:[
-      {conds:[['I ≥ 整定値（限時要素）',`${m.I.toFixed(2)} 倍`,m.I>1.0005]], tl:'反限時タイマ', tv:m.I>1.0005?fmtS(tl):'—', d:tl, prog:EP(S,0)},
-      {conds:[['I ≥ 瞬時要素の整定',`${P.inst} 倍`,m.inst]], tl:'瞬時', tv:'0.04 s', d:0.04, prog:EP(S,1)}], out:'トリップ', cb:'52 開'}; },
+  logic(S,P,m){
+    const I=S.mAtTrip?.I??m.I;
+    return {paths:ocElements(I,P).map((e,i)=>({
+      conds:[[`I ${i===0?'>':'≥'} ${e.at} × 整定値`,`${I.toFixed(2)} 倍`,e.pick]],
+      tl:e.name, tv:Number.isFinite(e.delay)?ocSec(e.delay):'—', d:e.delay, prog:EP(S,i)
+    })), out:'トリップ', cb:'52 開'};
+  },
 },
 ocgr:{
   presets:[{l:'構内で地絡',p:{scen:'in',len:0.1},k:'ok'},{l:'もらい事故・ケーブル 0.1 km',p:{scen:'out',len:0.1},k:'hold'},{l:'もらい事故・ケーブル 0.3 km',p:{scen:'out',len:0.3},k:'bad'}],
@@ -1997,7 +2050,7 @@ rpr:{
 };
 /* 保護の目的：'trip' 切るべき事故 / 'notrip' 切ってはいけない / null 整定どおりなら可 */
 const PURPOSE = {
-  ocr:P=>P.mult>1?'trip':null, ocgr:P=>P.scen==='in'?'trip':'notrip', ovr:P=>P.rise>=P.set?'trip':null, ovgr:()=>'trip',
+  ocr:P=>ocFirst(ocElements(P.mult,P))?'trip':null, ocgr:P=>P.scen==='in'?'trip':'notrip', ovr:P=>P.rise>=P.set?'trip':null, ovgr:()=>'trip',
   uvr:P=>P.low>=P.set?null:(P.dur<1.0?'notrip':(P.dur>1.0?'trip':null)),   /* 1.0 s ちょうどは境目なので評価しない */ dsr:P=>P.dir==='fw'?'trip':'notrip', dgr:()=>'trip',
   dfr:P=>P.loc==='in'?'trip':'notrip', rdfr:P=>P.loc==='in'?'trip':P.loc==='evo'?(S&&S.te>=CT_EVO-1e-9?'trip':'notrip'):'notrip', dr:P=>P.loc<=100?'trip':(P.loc>120?'notrip':null),
   fr:()=>null, rpr:P=>(P.load-P.gen)<=-25?'trip':'notrip' };
@@ -2009,10 +2062,10 @@ RELAYS.find(r=>r.id==='fr').liveAfterTrip=true;
 RELAYS.find(r=>r.id==='fr').wait=()=>5;
 RELAYS.find(r=>r.id==='ovgr').missPill='不動作（検出できない）';
 
-/* ---- 写し: sim/simulator.html 行 1665–1724（エンジン（step・verdict）と効果音） ---- */
+/* ---- 写し: sim/simulator.html 行 1718–1778（エンジン（step・verdict）と効果音） ---- */
 const DT=0.005, BEAT=1.4, BEATS=new Set(['fault','pick','open','misop','hold']);
 const PALL={}; RELAYS.forEach(r=>{ PALL[r.id]={}; r.params.forEach(p=>PALL[r.id][p.id]=p.value); });
-const DEF=JSON.parse(JSON.stringify(PALL));   /* シナリオは既定値から組み立てる（前に動かした整定を持ち越さない） */
+const DEF=JSON.parse(JSON.stringify(PALL));   /* シナリオは既定値から組み立てる。OCR は選んだ整定のまま事故電流だけを替える。 */
 let R=RELAYS[0], P=PALL[R.id], S=null, speed=0.5, frame=0, tour=null, autoFire=REDUCED?null:1.2;
 let paused=false, hold=0, acc=0, silent=false, maxTe=0, lastPh=null, cam=null, capA=0;
 const OPT={cap:true, beat:!REDUCED, snd:false, pred:false, rot:false};
@@ -2032,7 +2085,8 @@ function step(dt){
     S.prePick = !S.ev && els.some(e=>e.pick);   /* 事故の前はタイマを進めない（初期化中に動かさない） */
     let any=false, gi=0; els.forEach((e,i)=>{ if(e.pick && S.ev){ any=true; S.progs[i]+=dt/Math.max(1e-3,e.delay); } else S.progs[i]=0; if(S.progs[i]>S.progs[gi]) gi=i; });
     S.pick=any; S.prog=Math.min(1,S.progs[gi]); S.gi=gi;
-    if(S.progs[gi]>=1){ S.prog=1; S.tripped=true; S.pick=false; S.tripEl=gi; S.tTrip=S.te; S.shouldAtTrip=purpose()!=='notrip'; S.mAtTrip=m; S.marks.push({t:S.t,k:'trip'}); done.add(R.id); sfx('click'); evAdd('trip','動作（トリップ指令）'); }
+    /* OCR は 5 ms の整数倍の時限で積算の丸め誤差による 1 刻みの遅れを防ぐ。 */
+    if(S.progs[gi]>=(R.id==='ocr'?1-1e-10:1)){ S.prog=1; S.tripped=true; S.pick=false; S.tripEl=gi; S.tTrip=S.te; S.shouldAtTrip=purpose()!=='notrip'; S.mAtTrip=m; S.marks.push({t:S.t,k:'trip'}); done.add(R.id); sfx('click'); evAdd('trip','動作（トリップ指令）'); }
     else if(S.ev && S.pick && !S.wasPick) evAdd('pick','検出（タイマ開始）'); else if(S.ev && !S.pick && S.wasPick) evAdd('reset','復帰');
     S.wasPick=S.pick;
   } else { const was=S.open; S.tripAnim=Math.min(1,S.tripAnim+dt/0.08); if(S.tripAnim>=1) S.cb=Math.min(1,S.cb+dt/0.06); S.flag=Math.min(1,S.flag+dt/0.15); S.open=S.cb>=1; if(S.open&&!was){ S.tOpenAbs=S.t; sfx('cb'); evAdd('cb','遮断器が開いた'); } }
@@ -2055,7 +2109,7 @@ function phase(){ if(!S.ev) return 'normal'; if(S.tripped) return S.open ? (S.sh
 function verdict(){ const m=S.m;
   if(!S.ev) return S.prePick ? ['bad','平常時に動作域','事故の前から動作条件を満たしている。このままでは平常時に動いてしまうので、整定や検出方式を見直す'] : ['', '平常', '平常運転。計測値は整定値の手前にある'];
   if(S.tripped) return S.shouldAtTrip ? ['ok', R.tripPill||'正動作', R.tripText?R.tripText(S,S.mAtTrip,P):''] : ['bad','不要動作', (typeof R.misText==='function'?R.misText(S,P):R.misText)||''];
-  if(S.pick){ const rem=remT(); return ['run','時限計測中', `${m.detect}　動作まで あと ${rem>99?'∞':rem.toFixed(2)+' s'}`]; }
+  if(S.pick){ const rem=remT(); return ['run','時限計測中', `${m.detect}　動作まで あと ${rem>99&&R.id!=='ocr'?'∞':rem.toFixed(2)+' s'}`]; }
   if(S.te>waitT()){ const pu=purpose(); return pu==='trip' ? ['bad', R.missPill||'不動作（検出できない）', m.missText||m.holdText||''] : pu==='notrip' ? ['hold','不動作（正しい）', m.holdText||''] : ['hold','不動作', m.holdText||'']; }
   return ['', '判定中', `事故発生。${m.detect}`];
 }
@@ -2071,22 +2125,32 @@ function sfx(kind){ if(!OPT.snd||silent) return; try{ AC=AC||new (window.AudioCo
   if(kind==='cb'){ tone(120,40,0.25,0.7); noise(0.15,800,0.9,0.8); }
 }catch(e){} }
 
-/* ---- 写し: sim/simulator.html 行 1733–1733（atTrip） ---- */
+/* ---- 写し: sim/simulator.html 行 1787–1787（atTrip） ---- */
 const atTrip = () => !!(S.tripped && S.mAtTrip && !R.liveAfterTrip);
 
-/* ---- 写し: sim/simulator.html 行 1886–2003（解説（目的・物理・判定・戻るまで）と、時間のものさし） ---- */
+/* ---- 写し: sim/simulator.html 行 1966–2093（解説（目的・物理・判定・戻るまで）と、時間のものさし） ---- */
 /* ===== 解説：目的・物理・判定・戻るまで（継電器ごと）と、12 種の一覧 =====
    物理（事故で起きること）と判定（継電器が見て決めること）を分けて書く。時間は目安 */
 const xv=(s)=>'<i>'+s+'</i>';
 const EXPL={
-ocr:{one:{see:'電流の大きさ', judge:'I が整定値の M 倍 → 反限時で動作', aim:'短絡・過負荷から電線と機器を守る', back:'配電線は約 1 分で再閉路'},
+ocr:{one:{see:'電流の大きさ', judge:'多段の定限時の例。1 倍で 1.00 s、3 倍で 0.30 s、12 倍で瞬時', aim:'短絡・過負荷から電線と機器を守る', back:'配電線は約 1 分で再閉路'},
   aim:['短絡や過負荷の大電流から、電線・ケーブル・変圧器を守る（熱で絶縁が傷み、電磁力で機器が壊れる）','事故点に近い遮断器ほど早く動くよう時間差をつけ（時限協調）、停電を事故点の近くだけにする','近くの大電流の事故は、瞬時要素ですぐに切る'],
   phys:{t:'短絡すると、電流は電源から事故点までのインピーダンスだけで決まり、負荷電流の数倍〜数十倍になる。発熱は電流の 2 乗と時間に比例する。',
     eq:[xv('I')+'<sub>s</sub> = (100 / %'+xv('Z')+') × '+xv('I')+'<sub>n</sub>　（'+xv('I')+'<sub>n</sub>：基準電流。6.6 kV・10 MVA で 875 A）','発熱 '+xv('Q')+' ∝ '+xv('I')+'<sup>2</sup>'+xv('t')]},
-  judge:{t:'CT で電流を測り、整定値（タップ）の何倍か（'+xv('M')+'）で動作時間を決める。電流が大きいほど早く動く反限時特性。',
-    eq:[xv('M')+' = '+xv('I')+' / '+xv('I')+'<sub>set</sub>',xv('t')+' = 0.14 / ('+xv('M')+'<sup>0.02</sup> − 1) × '+xv('L')+' / 10　（JIS C 4602 反限時 NI、'+xv('L')+'：レバー）','瞬時要素：'+xv('M')+' ≥ 12 なら 0.04 s']},
+  get judge(){
+    const [name,why]=OCR_TYPES[P.curve], inv=CURVE[P.curve];
+    const t=inv?({NI:'0.14 / (M<sup>0.02</sup> − 1)',VI:'13.5 / (M − 1)',EI:'80 / (M² − 1)'})[P.curve]+' × L / 10'
+      :P.curve==='multi'?`${ocSec(P.t1)}（1 ≤ M < ${P.k}）<br>t = ${ocSec(P.t2)}（M ≥ ${P.k}）`:`${ocSec(P.fixed)}（M ≥ 1）`;
+    return {t:`CT で測った電流が整定値の何倍かを求める。いまは<b>${name}</b>。${why}`,
+      eq:[xv('M')+' = '+xv('I')+' / '+xv('I')+'<sub>set</sub>',`限時要素　t = ${t}`,`瞬時要素　M ≥ ${P.inst} で 0.04 s`]};
+  },
   after:{t:'遮断器が開けば、事故電流は次の電流零点（半サイクル以内）で止まる。配電線では、変電所の遮断器が約 1 分後に再閉路し、事故が消えていれば送電が戻る。電線が切れたなどの永久事故は、修理が終わるまで停電する。',
-    tl:[['事故',0,'ev'],['瞬時要素 0.04 s',0.04,'relay'],['限時要素 1.5 s（4 倍・レバー 3）',1.5,'relay'],['遮断器が開く',1.55,'cb'],['再閉路（配電線）約 1 分',60,'back'],['修理して送電 数時間',3*3600,'rest']]}},
+    get tl(){
+      const e=ocFirst(ocElements(P.mult,P));
+      const tl=[['事故',0,'ev']];
+      if(e) tl.push([e.name+' '+ocSec(e.delay),e.delay,'relay'],['遮断器が開く',e.delay+0.14,'cb'],['再閉路（配電線）約 1 分後',e.delay+60,'back'],['修理して送電 数時間',3*3600,'rest']);
+      return tl;
+    }}},
 ocgr:{one:{see:'零相電流の大きさ', judge:'3I0 ≥ 0.2 A が 0.2 s', aim:'構内の地絡を責任分界点で切る', back:'構内は修理まで停電'},
   aim:['地絡を早く見つけて切り、感電や火災、機器の焼損を防ぐ','構内の地絡を責任分界点（PAS など）で切り、配電線のほかの需要家へ広げない'],
   phys:{t:'6.6 kV の配電線は非接地系なので、1 線が地絡しても、電流が大地から戻る道は電線の対地静電容量しかない。地絡電流は数 A と小さく、短絡のように大きくはならない。',
@@ -2194,7 +2258,7 @@ function xRuler(tl){ const W=720, x0=70, x1=700, X=t=> t<=0 ? 34 : x0+(Math.log1
     s+=`<line class="rl-lead rl-${p.k}" x1="${p.x}" y1="${ay}" x2="${p.x}" y2="${p.side==='up'?y+4:y-12}"/><circle class="rl-${p.k}" cx="${p.x}" cy="${ay}" r="5"/><text class="rl-lab rl-t${p.k}" x="${p.lx}" y="${y}">${p.l}</text>`; });
   return s+'</svg>'; }
 
-/* ---- 写し: sim/simulator.html 行 2042–2217（単線結線図（工場の受電設備）の計算） ---- */
+/* ---- 写し: sim/simulator.html 行 2132–2307（単線結線図（工場の受電設備）の計算） ---- */
 /* ===== 単線結線図：工場の 6.6 kV 高圧受電設備 =====
    %Z 法（基準 10 MVA）で節点方程式を解き、遮断器が開くたびに計算し直す。三相短絡は正相回路だけで扱う。
    一線地絡は非接地系として、零相電圧 V0 と ZCT の零相電流を別に求める（短絡電流の計算には入れない）。 */
@@ -2372,7 +2436,7 @@ function sFire(){ if(SS.ev) sReset(); SS.ev=true; SS.te=0; SS.k=0; const f=SFP[S
   else if(!sIsland(SS.open, f.node).has('S') && !(SQ.gen && !SS.open['52G'] && sIsland(SS.open, f.node).has('G'))) sLog(`${f.label}で三相短絡が発生（ここは停電中なので事故電流は流れない）`, 'ev', [f.x,f.y]);
   else { const If=FAMP[f.node](sldSolve(SQ,SS.open,f.node)); sLog(`${f.label}で三相短絡が発生（事故電流 ${(If/1000).toFixed(1)} kA${f.node==='E'||f.node==='L'?'・低圧側':''}）`, 'ev', [f.x,f.y]); } }
 
-/* ---- 写し: sim/simulator.html 行 2220–2269（単線結線図の状態・位置・正動作の判定（expJudge）） ---- */
+/* ---- 写し: sim/simulator.html 行 2310–2359（単線結線図の状態・位置・正動作の判定（expJudge）） ---- */
 let VIEW='relay', sPaused=false, sHold=0, sAcc=0, sSpeed=0.2, sLastLog=0;
 const SPOS={ /* 結線図上の位置（解説の指し先） */
   '52S':[150,70], PAS:[430,130], '52R':[430,250], MCCB1:[300,470], '52G':[650,345],
@@ -2424,7 +2488,7 @@ function roleMark(g, x, y, role, w=62){ if(!role) return; const c=g.c, col={main
   if(role!=='no'){ c.strokeStyle=col; c.lineWidth=role==='main'?2.4:1.6; c.setLineDash(role==='main'?[]:[4,3]); c.beginPath(); c.roundRect(x-w/2-5,y-23,w+10,46,5); c.stroke(); c.setLineDash([]); }
   c.fillStyle=col; c.beginPath(); c.arc(x-w/2-5,y-23,8.5,0,TAU); c.fill(); c.fillStyle='#fff'; c.font=`700 10px ${SANS}`; c.textAlign='center'; c.textBaseline='middle'; c.fillText(ROLE[role][1],x-w/2-5,y-22.5); c.restore(); }
 
-/* ---- 写し: sim/simulator.html 行 2337–2359（工場の受電設備の期待（sExpect）） ---- */
+/* ---- 写し: sim/simulator.html 行 2427–2449（工場の受電設備の期待（sExpect）） ---- */
 /* 工場の受電設備で、事故の場所と種類ごとの期待 */
 function sExpect(){ const L=SQ.loc, lg=SQ.kind==='lg', gen=SQ.gen, E={main:[],sub:[],back:[],no:[],area:'',why:''};
   if(lg){ if(L==='X') Object.assign(E,{main:['sdg'], no:['pasdgr'], area:'配電線全体（この工場も）',
@@ -2449,7 +2513,7 @@ function sExpTime(id){ const lg=SQ.kind==='lg';
   const dv=sldDevices(SQ).find(d=>d.id===id); if(!dv) return ''; const r=sldSolve(SQ,{},SFP[SQ.loc].node), Ie=r.I[dv.edge], I=Ie?ampOf(dv.edge,Ie):0;
   return dv.pick(I) ? `${ampStr(I)} → ${secStr(dv.t(I))}` : `${ampStr(I)}：整定に届かず検出しない`; }
 
-/* ---- 写し: sim/simulator.html 行 2361–2384（戻るまで（工場の受電設備）：自動の経過と、そのあとの復旧の目安） ---- */
+/* ---- 写し: sim/simulator.html 行 2451–2474（戻るまで（工場の受電設備）：自動の経過と、そのあとの復旧の目安） ---- */
 /* ===== 戻るまで（両方の単線結線図で使う）。約 1 分まではシミュレーションの経過、その先は目安 ===== */
 function backHTML(tl){ const h='<div class="eh">戻るまで<small>事故から、遮断・再閉路・復旧までの時間（横軸は対数）</small></div>';
   if(!tl) return h+'<p class="ewhy">事故を起こすと、遮断器が開くまで・再閉路・復旧までの時間が、ここにものさしで並ぶ。</p>';
@@ -2475,7 +2539,7 @@ function sBackTL(){ const S_=SS, D=S_.dev; if(!S_.ev) return null; const sh=te=>
   if(op.has('52G')) tl.push(['自家発を並列し直す 数十分〜',1200,'rest']);
   return tl; }
 
-/* ---- 写し: sim/simulator.html 行 2385–2443（単線結線図と時限協調の図の描画） ---- */
+/* ---- 写し: sim/simulator.html 行 2475–2533（単線結線図と時限協調の図の描画） ---- */
 let sRoles={};
 function drawSld(){ const c=sldC, g=G, keep=G.c; sRoles=expRoles(sExpect()); G.c=c; c.clearRect(0,0,880,580); c.fillStyle=C.sunk; c.fillRect(0,0,880,580);
   const r=SS.r, live=sReach(), alive=(a,b)=>live.has(a)&&live.has(b), lg=SQ.kind==='lg';
@@ -2536,7 +2600,7 @@ function drawTcc(){ const c=tccC; c.clearRect(0,0,480,400); const D=SS.dev, lg=S
   H.text(c,b.x+6,b.y+b.h-10,'点線＝事故で各装置が見た電流',{al:'left',col:C.muted,font:`600 10px ${SANS}`});
   H.text(c,b.x,b.y+b.h+48,'秒数は継電器の動作時間。遮断器が開くのは、さらに 0.01〜0.07 s 後',{al:'left',col:C.muted,font:`600 10px ${SANS}`}); }
 
-/* ---- 写し: sim/simulator.html 行 2445–2466（工場の受電設備のつまみ（SPARAMS：名前・範囲・刻み）） ---- */
+/* ---- 写し: sim/simulator.html 行 2535–2556（工場の受電設備のつまみ（SPARAMS：名前・範囲・刻み）） ---- */
 /* 操作部品 */
 const SPARAMS=[
   {grp:'事故と設備', sm:'スライダは事故の途中でも動かせる。経過は「正動作なら」と時刻のスライダで確かめる'},
@@ -2735,6 +2799,14 @@ RG.runSld = function (over, o) {
 
 /* 判定に効かないつまみ（60 Hz の拡大図の見え方だけを変える）は、条件の表に出さない */
 RG.HIDE = { ocr: ['alpha'], ocgr: ['alpha'] };
+/* OCR は選んだ限時特性で使うつまみが変わる（シミュレータの syncOcr と同じ出し分け） */
+RG.hideFor = function (id, Pv) {
+  const h = (RG.HIDE[id] || []).slice();
+  if (id === 'ocr') { if (!CURVE[Pv.curve]) h.push('lever'); if (Pv.curve !== 'fixed') h.push('fixed'); if (Pv.curve !== 'multi') h.push('t1', 'k', 't2'); }
+  return h;
+};
+/* 瞬時要素で動いたか。OCR の要素は特性で数が変わる（反限時・定限時は 2 つ、多段は 3 つ）ので、札で見る */
+RG.isInst = (id, o) => !!o.tripped && (id === 'ocr' ? /瞬時/.test(o.elem || '') : o.tripEl === 1);
 RG.paramDef = (id, k) => RG.relay(id).params.find(p => p.id === k);
 RG.fmtParam = function (def, v) {
   if (def.type === 'select') { const o = def.options.find(x => String(x[0]) === String(v)); return o ? o[1] : String(v); }
@@ -2742,11 +2814,11 @@ RG.fmtParam = function (def, v) {
 };
 /* 条件の表（つまみの名前・値・既定から変えたか）。名前と書き方はシミュレータのつまみの定義から取る */
 RG.relayRows = function (id, over) {
-  const hide = RG.HIDE[id] || [], set = RG.SETTINGS[id] || [], Pv = Object.assign({}, DEF[id], over || {});
+  const Pv = Object.assign({}, DEF[id], over || {}), hide = RG.hideFor(id, Pv), set = RG.SETTINGS[id] || [];
   return RG.relay(id).params.filter(p => !hide.includes(p.id)).map(p => ({ id: p.id, label: p.label, value: RG.fmtParam(p, Pv[p.id]), changed: String(Pv[p.id]) !== String(DEF[id][p.id]), set: set.includes(p.id) }));
 };
 /* つまみのうち、継電器の整定（設定）にあたるもの。ほかは、起きる事故と設備の条件。条件の表を 2 つに分けて見せるための区分け */
-RG.SETTINGS = { ocr: ['curve', 'lever', 'inst'], ocgr: ['set'], ovr: ['set', 'delay'], ovgr: ['set'], uvr: ['set'], dsr: ['mem'], dgr: [], dfr: ['set'],
+RG.SETTINGS = { ocr: ['curve', 't1', 'k', 't2', 'fixed', 'lever', 'inst'], ocgr: ['set'], ovr: ['set', 'delay'], ovgr: ['set'], uvr: ['set'], dsr: ['mem'], dgr: [], dfr: ['set'],
   rdfr: ['sd', 'ui', 'slope', 'h2s', 'uis'], dr: [], fr: ['set', 'shed'], rpr: ['mode'] };
 RG.sldRows = function (over) {
   const Q = Object.assign({}, SQ0, over || {}), rows = []; let grp = '';
@@ -2808,12 +2880,12 @@ RG.relayQuestion = function (type, id, over, extra) {
     /* 選択肢は、判定ロジック図の要素（シミュレータの R.logic の paths）から作る */
     RG.loadRelay(id, over); const L = R.logic(S, P, S.m);
     q.prompt = 'この条件で事故を起こす。どの要素が動作するか。';
-    q.options = L.paths.map((p, i) => ({ key: 'e' + i, label: RG.elemName(p.tl), sub: 'タイマ ' + (i === 0 && id === 'ocr' ? '反限時' : p.tv) })).concat([{ key: 'no', label: '動作しない', sub: 'どの要素も動かない' }]);
+    q.options = L.paths.map((p, i) => ({ key: 'e' + i, label: RG.elemName(p.tl), sub: 'タイマ ' + (i === 0 && id === 'ocr' && CURVE[P.curve] ? '反限時' : p.tv) })).concat([{ key: 'no', label: '動作しない', sub: 'どの要素も動かない' }]);
     q.answer = out.tripped ? 'e' + out.tripEl : 'no';
   } else if (type === 'time') {
     /* OCR の動作時間。正解は、動いた要素の時間（限時要素は SI の式の値、瞬時要素は 0.04 s）。
        まちがいの選択肢も、ほかの特性・ほかのレバーで同じ式を計算した値 */
-    const Pv = out.P, M = Pv.mult, tOf = (lv, cv) => SI(M, lv, cv), inst = out.tripEl === 1;
+    const Pv = out.P, M = Pv.mult, tOf = (lv, cv) => SI(M, lv, cv), inst = RG.isInst('ocr', out);
     const right = inst ? 0.04 : tOf(Pv.lever, Pv.curve);
     const cand = [];
     ['NI', 'VI', 'EI'].forEach(cv => { if (cv !== Pv.curve) cand.push([tOf(Pv.lever, cv), '特性が ' + cv + ' なら']); });
@@ -3355,7 +3427,7 @@ RG.phenOfRelay = function (id, Pv, o) { const t = [];
   if (id === 'dr' && Pv.rf > 0 && Pv.loc <= 80 && (o.tripEl === 1 || o.cls === 'miss')) t.push('under');
   if (id === 'dr' && Pv.loc > 100 && o.tripped) t.push('backup');
   if (id === 'rpr' && o.cls === 'mis') t.push('unb');
-  if ((id === 'ocr' || id === 'rdfr') && o.tripEl === 1) t.push('inst');
+  if ((id === 'ocr' || id === 'rdfr') && RG.isInst(id, o)) t.push('inst');
   return t; };
 RG.phenOfSld = function (o) { const t = [], Q = o.Q;
   if (Q.loc === 'X' && Q.kind === 'lg' && o.first && o.first.who === 'pasdgr') t.push('morai');
